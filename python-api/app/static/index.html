@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CobrApp Dashboard</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-badge">C</div>
+        <div>
+          <h1>CobrApp</h1>
+          <p>Panel de pagos Yape/Plin</p>
+        </div>
+      </div>
+      <nav class="menu">
+        <a href="#subir">Subir captura</a>
+        <a href="#resultado">Resultado OCR</a>
+        <a href="#pagos">Pagos del dia</a>
+        <a href="#reporte">Reporte diario</a>
+      </nav>
+      <div class="sidebar-note">
+        <p>Conecta este panel con `n8n` y Telegram para automatizar el flujo completo.</p>
+      </div>
+    </aside>
+
+    <main class="content">
+      <header class="hero">
+        <div>
+          <span class="hero-tag">Frontend integrado en FastAPI</span>
+          <h2>Gestiona y valida pagos en tiempo real</h2>
+          <p>Sube una captura, procesa el OCR y consulta pagos y recaudacion desde una sola pantalla.</p>
+        </div>
+        <div class="hero-actions">
+          <button id="refreshDashboard" class="secondary-button" type="button">Actualizar panel</button>
+        </div>
+      </header>
+
+      <section class="stats-grid">
+        <article class="stat-card">
+          <span class="stat-label">Total recaudado</span>
+          <strong id="statTotal">S/. 0.00</strong>
+          <small>Pagos registrados del dia</small>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Registrados</span>
+          <strong id="statRegistrados">0</strong>
+          <small>Pagos validos</small>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Duplicados</span>
+          <strong id="statDuplicados">0</strong>
+          <small>Detectados por la API</small>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Pagos del dia</span>
+          <strong id="statCantidad">0</strong>
+          <small>Registros visibles</small>
+        </article>
+      </section>
+
+      <section class="panel-grid">
+        <article class="panel" id="subir">
+          <div class="panel-header">
+            <h3>Subir captura</h3>
+            <span class="panel-tag">POST /procesar-imagen</span>
+          </div>
+          <form id="uploadForm" class="upload-form">
+            <label class="dropzone" for="fileInput">
+              <input id="fileInput" name="file" type="file" accept="image/*" required>
+              <span>Selecciona una captura Yape o Plin</span>
+              <small>Formatos sugeridos: JPG, PNG, WEBP</small>
+            </label>
+            <div class="form-row">
+              <label class="checkbox">
+                <input id="registrarInput" type="checkbox" checked>
+                <span>Registrar pago automaticamente</span>
+              </label>
+              <button class="primary-button" type="submit">Procesar imagen</button>
+            </div>
+          </form>
+          <div class="image-preview-wrapper">
+            <img id="imagePreview" alt="Vista previa de la captura" hidden>
+          </div>
+        </article>
+
+        <article class="panel" id="resultado">
+          <div class="panel-header">
+            <h3>Resultado OCR</h3>
+            <span class="panel-tag">Respuesta JSON</span>
+          </div>
+          <div id="ocrStatus" class="status-box neutral">Aun no se ha procesado ninguna imagen.</div>
+          <div class="result-grid">
+            <div class="result-item"><span>Nombre</span><strong id="ocrNombre">-</strong></div>
+            <div class="result-item"><span>Monto</span><strong id="ocrMonto">-</strong></div>
+            <div class="result-item"><span>Tipo</span><strong id="ocrTipo">-</strong></div>
+            <div class="result-item"><span>Operacion</span><strong id="ocrOperacion">-</strong></div>
+            <div class="result-item"><span>Fecha</span><strong id="ocrFecha">-</strong></div>
+            <div class="result-item"><span>Hora</span><strong id="ocrHora">-</strong></div>
+            <div class="result-item"><span>Estado</span><strong id="ocrEstado">-</strong></div>
+            <div class="result-item"><span>Guardado</span><strong id="ocrGuardado">-</strong></div>
+          </div>
+          <div class="raw-text">
+            <div class="panel-header compact">
+              <h4>Texto extraido</h4>
+            </div>
+            <pre id="ocrTexto">Sin contenido</pre>
+          </div>
+        </article>
+      </section>
+
+      <section class="panel" id="pagos">
+        <div class="panel-header">
+          <h3>Pagos del dia</h3>
+          <span class="panel-tag">GET /pagos</span>
+        </div>
+        <div class="toolbar">
+          <div class="toolbar-group">
+            <label for="fechaPagos">Fecha</label>
+            <input id="fechaPagos" type="date">
+          </div>
+          <button id="loadPagos" class="secondary-button" type="button">Consultar pagos</button>
+        </div>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Hora</th>
+                <th>Nombre</th>
+                <th>Monto</th>
+                <th>Tipo</th>
+                <th>Operacion</th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+            <tbody id="pagosBody">
+              <tr>
+                <td colspan="7" class="empty-state">No hay pagos cargados todavia.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel" id="reporte">
+        <div class="panel-header">
+          <h3>Reporte diario</h3>
+          <span class="panel-tag">GET /reporte</span>
+        </div>
+        <div class="toolbar">
+          <div class="toolbar-group">
+            <label for="fechaReporte">Fecha</label>
+            <input id="fechaReporte" type="date">
+          </div>
+          <button id="loadReporte" class="secondary-button" type="button">Consultar reporte</button>
+        </div>
+        <div class="report-grid">
+          <div class="report-card">
+            <span>Total del dia</span>
+            <strong id="reporteTotal">S/. 0.00</strong>
+          </div>
+          <div class="report-card">
+            <span>Registrados</span>
+            <strong id="reporteRegistrados">0</strong>
+          </div>
+          <div class="report-card">
+            <span>Duplicados</span>
+            <strong id="reporteDuplicados">0</strong>
+          </div>
+          <div class="report-card">
+            <span>Fecha consultada</span>
+            <strong id="reporteFecha">-</strong>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

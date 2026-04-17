@@ -1,0 +1,33 @@
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    ports:
+      - "5678:5678"
+    env_file:
+      - .env
+    environment:
+      - N8N_BASIC_AUTH_ACTIVE=true
+      - N8N_BASIC_AUTH_USER=${N8N_BASIC_AUTH_USER}
+      - N8N_BASIC_AUTH_PASSWORD=${N8N_BASIC_AUTH_PASSWORD}
+      - WEBHOOK_URL=${WEBHOOK_URL}
+      - GENERIC_TIMEZONE=America/Lima
+    volumes:
+      - n8n_data:/home/node/.n8n
+    depends_on:
+      - python-api
+
+  python-api:
+    build:
+      context: ./python-api
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      - OCR_LANG=${OCR_LANG:-spa+eng}
+      - TESSERACT_CMD=${TESSERACT_CMD:-}
+    volumes:
+      - ./pagos:/app/pagos
+
+volumes:
+  n8n_data:

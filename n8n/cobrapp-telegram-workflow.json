@@ -1,0 +1,352 @@
+{
+  "name": "CobrApp - Telegram OCR",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "telegram-trigger",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1,
+      "position": [
+        -920,
+        60
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "REEMPLAZAR_CREDENCIAL",
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ !!$json.message?.photo }}",
+              "operation": "isTrue"
+            }
+          ]
+        }
+      },
+      "id": "if-has-image",
+      "name": "Tiene Imagen",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        -680,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "operation": "get",
+        "fileId": "={{ $json.message.photo[$json.message.photo.length - 1].file_id }}"
+      },
+      "id": "telegram-get-file",
+      "name": "Descargar Archivo",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        -450,
+        60
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "REEMPLAZAR_CREDENCIAL",
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://python-api:8000/procesar-imagen?registrar=true",
+        "sendBinaryData": true,
+        "binaryPropertyName": "data",
+        "options": {}
+      },
+      "id": "http-ocr",
+      "name": "Procesar OCR",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        -190,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.valido }}",
+              "operation": "isTrue"
+            }
+          ]
+        }
+      },
+      "id": "if-valid-payment",
+      "name": "Pago Valido",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        40,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": "REEMPLAZAR_GOOGLE_SHEET_ID",
+        "sheetName": "Pagos",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Fecha": "={{ $json.fecha }}",
+            "Hora": "={{ $json.hora }}",
+            "Nombre": "={{ $json.nombre }}",
+            "Monto": "={{ $json.monto }}",
+            "Tipo": "={{ $json.tipo }}",
+            "N° Operacion": "={{ $json.operacion }}",
+            "Estado": "={{ $json.estado }}",
+            "Registrado por": "={{ $json.registrado_por }}"
+          }
+        }
+      },
+      "id": "google-sheets",
+      "name": "Registrar en Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        290,
+        -40
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REEMPLAZAR_CREDENCIAL",
+          "name": "Google Sheets OAuth2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "={{ '✅ Pago de S/. ' + $json.monto + ' de ' + $json.nombre + ' registrado con estado: ' + $json.estado }}"
+      },
+      "id": "telegram-confirm",
+      "name": "Confirmar Registro",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        290,
+        150
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "REEMPLAZAR_CREDENCIAL",
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "⚠️ No se pudo reconocer la captura como un pago valido. Revisa la imagen e intenta nuevamente."
+      },
+      "id": "telegram-invalid",
+      "name": "Avisar Error OCR",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        280,
+        320
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "REEMPLAZAR_CREDENCIAL",
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "59 23 * * *"
+            }
+          ]
+        }
+      },
+      "id": "schedule-report",
+      "name": "Reporte Diario 23:59",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -910,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://python-api:8000/reporte",
+        "options": {}
+      },
+      "id": "http-report",
+      "name": "Obtener Reporte",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        -650,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "REEMPLAZAR_CHAT_ID_GRUPO",
+        "text": "={{ '📊 Reporte del dia\\nTotal recaudado: S/. ' + $json.total_recaudado + '\\nPagos registrados: ' + $json.cantidad_registrados + '\\nDuplicados detectados: ' + $json.cantidad_duplicados }}"
+      },
+      "id": "telegram-report",
+      "name": "Enviar Reporte",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        -390,
+        500
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "REEMPLAZAR_CREDENCIAL",
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "Configura las credenciales de Telegram y, si usaras Google Sheets, actualiza el ID del documento y la credencial OAuth2 despues de importar.",
+        "height": 220,
+        "width": 400
+      },
+      "id": "sticky-note",
+      "name": "Nota",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -950,
+        -180
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Tiene Imagen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tiene Imagen": {
+      "main": [
+        [
+          {
+            "node": "Descargar Archivo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Descargar Archivo": {
+      "main": [
+        [
+          {
+            "node": "Procesar OCR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Procesar OCR": {
+      "main": [
+        [
+          {
+            "node": "Pago Valido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pago Valido": {
+      "main": [
+        [
+          {
+            "node": "Registrar en Sheets",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Confirmar Registro",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Avisar Error OCR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reporte Diario 23:59": {
+      "main": [
+        [
+          {
+            "node": "Obtener Reporte",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Obtener Reporte": {
+      "main": [
+        [
+          {
+            "node": "Enviar Reporte",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "cobrapp-template-v1",
+  "meta": {
+    "instanceId": "cobrapp-local-template"
+  },
+  "id": "cobrapp-telegram-ocr-template",
+  "tags": []
+}
